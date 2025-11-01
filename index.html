@@ -1,0 +1,748 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Resume Builder</title>
+
+  <!-- Basic reset + simple fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --accent:#0f62fe;
+      --muted:#6b7280;
+      --bg:#f3f4f6;
+      --paper:#ffffff;
+      --radius:10px;
+      --max-width:1100px;
+      --gap:12px;
+    }
+    html,body{height:100%}
+    body{
+      font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,Arial;
+      margin:0;
+      background:linear-gradient(180deg,#eef2ff 0%, #f9fafb 60%);
+      color:#111827;
+      padding:24px;
+      box-sizing:border-box;
+      display:flex;
+      justify-content:center;
+    }
+    .app{
+      width:100%;
+      max-width:var(--max-width);
+      display:grid;
+      grid-template-columns: 380px 1fr;
+      gap:20px;
+      align-items:start;
+    }
+
+    /* Sidebar / Inputs */
+    .panel{
+      background:var(--paper);
+      border-radius:var(--radius);
+      padding:16px;
+      box-shadow:0 6px 20px rgba(12,16,50,0.06);
+      height: calc(100vh - 80px);
+      overflow:auto;
+    }
+    .panel h2{margin:0 0 12px 0;font-size:16px}
+    .field{margin-bottom:10px}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    input[type="text"], input[type="email"], textarea, select{
+      width:100%;
+      border:1px solid #e6e7eb;padding:8px;border-radius:6px;
+      font-size:14px;box-sizing:border-box;
+    }
+    textarea{min-height:64px;resize:vertical}
+    .row{display:flex;gap:8px}
+    .btn{
+      display:inline-block;padding:8px 12px;border-radius:8px;border:none;background:var(--accent);color:#fff;
+      font-weight:600;cursor:pointer;margin-right:8px;font-size:13px;
+    }
+    .btn.ghost{background:#fff;color:var(--accent);border:1px solid #dbeafe}
+    .small{font-size:13px;padding:6px 8px}
+
+    /* Templates list */
+    .templates{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+    .tpl{padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #eef2ff;cursor:pointer;font-size:13px}
+    .tpl.active{background:linear-gradient(90deg,var(--accent),#7c3aed);color:#fff;border-radius:10px}
+
+    /* Preview container */
+    .previewWrap{
+      padding:18px;
+      height: calc(100vh - 80px);
+      overflow:auto;
+    }
+
+    .paper{
+      width:210mm; /* A4 width */
+      min-height:297mm;
+      box-shadow:0 10px 30px rgba(2,6,23,0.12);
+      margin:6px auto;
+      background:var(--paper);
+      padding:28px;
+      box-sizing:border-box;
+      border-radius:8px;
+      color:#111827;
+    }
+    /* Template variants controlled by classes on .paper */
+    .paper.classic h1{font-size:26px;margin:0 0 6px;}
+    .paper.classic .meta{font-size:13px;color:var(--muted);margin-bottom:12px}
+    .paper.minimal h1{font-size:22px;margin:0;color:#111}
+    .paper.minimal .meta{color:#4b5563}
+    .paper.modern{background:linear-gradient(180deg,#fff,#fbfdff);border-left:8px solid var(--accent)}
+    .paper.modern h1{color:var(--accent)}
+    .paper.bold-header .header{background:var(--accent);color:white;padding:14px;border-radius:6px;margin:-28px -28px 12px -28px}
+    .paper.left-sidebar{display:flex;gap:18px}
+    .paper.left-sidebar .sidebar{width:28%;background:#f8fafc;padding:12px;border-radius:6px}
+    .paper.left-sidebar .main{width:72%}
+    .paper.two-column .section{display:flex;gap:12px}
+    .paper.timeline .work-item{padding-left:12px;border-left:2px solid #e6eefc;margin-bottom:10px}
+
+    .section{margin-bottom:14px}
+    .section h3{margin:0 0 8px 0;font-size:14px}
+    .skills{display:flex;flex-wrap:wrap;gap:8px}
+    .skill{background:#f1f5f9;padding:6px 8px;border-radius:999px;font-size:12px;color:#0b1220}
+
+    /* Compact & readable text */
+    p{margin:4px 0;color:#111827}
+    ul{margin:6px 0 0 16px}
+
+    /* Responsive */
+    @media (max-width:980px){
+      .app{grid-template-columns:1fr; padding:0 8px}
+      .panel{height:auto;max-height:420px}
+      .previewWrap{height:auto}
+      .paper{width:100%;min-height:400px}
+    }
+
+    /* tiny helpers */
+    .muted{color:var(--muted);font-size:13px}
+    .control-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+    .chip{padding:6px 8px;border-radius:999px;background:#f8fafc;font-size:13px}
+    .danger{background:#fee2e2;color:#991b1b}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- LEFT PANEL: INPUTS + Controls -->
+    <div class="panel" id="editor">
+      <h2>Resume Builder</h2>
+
+      <div class="field">
+        <label>Choose template</label>
+        <div class="templates" id="templateList"></div>
+      </div>
+
+      <div class="field">
+        <label>Basic info</label>
+        <input id="name" type="text" placeholder="Ujjwal Pandey" value="Ujjwal Pandey">
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="title" type="text" placeholder="Job title" value="Software Engineer">
+          <input id="location" type="text" placeholder="City, Country" value="City, Country">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="email" type="email" placeholder="email" value="you@example.com">
+          <input id="phone" type="text" placeholder="phone" value="+91 98765 43210">
+        </div>
+        <div style="margin-top:8px">
+          <textarea id="summary" placeholder="Professional summary">Experienced developer building production-grade web apps. Skilled in JavaScript, HTML, CSS, and React.</textarea>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Work Experience</label>
+        <div id="workList"></div>
+        <div style="margin-top:8px">
+          <button class="small btn" id="addWork">+ Add Work</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Education</label>
+        <div id="eduList"></div>
+        <div style="margin-top:8px">
+          <button class="small btn" id="addEdu">+ Add Education</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Skills (comma separated)</label>
+        <input id="skills" placeholder="e.g. React,Node,SQL" value="React, JavaScript, HTML, CSS">
+      </div>
+
+      <div class="field">
+        <label>Projects (name — short description)</label>
+        <textarea id="projects" placeholder="Project name — short description">Resume Builder App — Live preview + templates</textarea>
+      </div>
+
+      <hr style="margin:12px 0">
+
+      <h3 style="margin:8px 0">AI Suggestions</h3>
+      <div class="muted" style="margin-bottom:8px">Click to generate bullet points for summary or work details. Uses a local suggestion engine (fast & private).</div>
+
+      <div class="control-row">
+        <button class="btn small" id="aiSummary">Suggest Summary</button>
+        <button class="btn small" id="aiWork">Suggest Work Bullets</button>
+        <button class="small btn ghost" id="clearSuggestions">Clear suggestions</button>
+      </div>
+
+      <div class="field">
+        <label></label>
+        <input id="apiKey" type="text" placeholder="AI Suggestion" >
+        <div class="muted" style="margin-top:6px">Make Your Resume Fast</div>
+      </div>
+
+      <hr style="margin:12px 0">
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn" id="downloadPdf">Download PDF</button>
+        <button class="btn ghost" id="downloadPNG">Download PNG</button>
+        <button class="small btn" id="resetSample">Reset Sample Data</button>
+      </div>
+
+      <div style="height:24px"></div>
+      <div class="muted"></div>
+    </div>
+
+    <!-- RIGHT PANEL: Live preview -->
+    <div class="previewWrap">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">Live Preview</h2>
+        <div class="chip" id="currentTemplateName">Classic</div>
+      </div>
+
+      <div class="paper classic" id="preview">
+        <!-- preview content will be injected by JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- External libs for export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    /******************************
+     * Single-file Resume Builder
+     * - 10 templates
+     * - Live preview
+     * - Local AI suggestions
+     * - Download PDF / PNG
+     ******************************/
+
+    // Templates list
+    const TEMPLATES = [
+      { id: 'classic', name: 'Classic' },
+      { id: 'modern', name: 'Modern' },
+      { id: 'minimal', name: 'Minimal' },
+      { id: 'professional', name: 'Professional' },
+      { id: 'creative', name: 'Creative' },
+      { id: 'two-column', name: 'Two Column' },
+      { id: 'timeline', name: 'Timeline' },
+      { id: 'bold-header', name: 'Bold Header' },
+      { id: 'left-sidebar', name: 'Left Sidebar' },
+      { id: 'compact', name: 'Compact' }
+    ];
+
+    // Simple state
+    const state = {
+      template: 'classic',
+      basics: {
+        name: 'Ujjwal Pandey',
+        title: 'Software Engineer',
+        email: 'you@example.com',
+        phone: '+91 98765 43210',
+        location: 'City, Country',
+        summary: 'Experienced developer building production-grade web apps. Skilled in JavaScript, HTML, CSS, and React.'
+      },
+      work: [
+        { id: genId(), company: 'Company A', position: 'Frontend Developer', period: 'Jan 2022 - Present', details: 'Built responsive UIs and reusable components.' }
+      ],
+      education: [
+        { id: genId(), institute: 'University X', degree: 'B.Tech, Computer Science', year: '2021' }
+      ],
+      skills: ['React','JavaScript','HTML','CSS'],
+      projects: [{ id: genId(), name: 'Resume Builder', desc: 'Live preview + templates' }]
+    };
+
+    // Helpers
+    function genId(){ return 'id-'+Math.random().toString(36).slice(2,9) }
+
+    // DOM refs
+    const templateListEl = document.getElementById('templateList');
+    const previewEl = document.getElementById('preview');
+    const currentTemplateName = document.getElementById('currentTemplateName');
+
+    // Inputs
+    const nameInput = document.getElementById('name');
+    const titleInput = document.getElementById('title');
+    const locationInput = document.getElementById('location');
+    const emailInput = document.getElementById('email');
+    const phoneInput = document.getElementById('phone');
+    const summaryInput = document.getElementById('summary');
+    const skillsInput = document.getElementById('skills');
+    const projectsInput = document.getElementById('projects');
+    const addWorkBtn = document.getElementById('addWork');
+    const addEduBtn = document.getElementById('addEdu');
+    const workListDiv = document.getElementById('workList');
+    const eduListDiv = document.getElementById('eduList');
+    const aiSummaryBtn = document.getElementById('aiSummary');
+    const aiWorkBtn = document.getElementById('aiWork');
+    const clearSuggestionsBtn = document.getElementById('clearSuggestions');
+    const downloadPdfBtn = document.getElementById('downloadPdf');
+    const downloadPNGBtn = document.getElementById('downloadPNG');
+    const resetSampleBtn = document.getElementById('resetSample');
+
+    // Initialize UI
+    function init(){
+      // Templates
+      TEMPLATES.forEach(t => {
+        const b = document.createElement('div');
+        b.className = 'tpl' + (t.id===state.template? ' active':'');
+        b.innerText = t.name;
+        b.dataset.id = t.id;
+        b.addEventListener('click', () => {
+          state.template = t.id;
+          document.querySelectorAll('.tpl').forEach(x=>x.classList.remove('active'));
+          b.classList.add('active');
+          renderPreview();
+        });
+        templateListEl.appendChild(b);
+      });
+
+      // Wire basic inputs
+      nameInput.value = state.basics.name;
+      titleInput.value = state.basics.title;
+      locationInput.value = state.basics.location;
+      emailInput.value = state.basics.email;
+      phoneInput.value = state.basics.phone;
+      summaryInput.value = state.basics.summary;
+      skillsInput.value = state.skills.join(', ');
+      projectsInput.value = state.projects.map(p=>p.name+' — '+p.desc).join('\\n');
+
+      [nameInput,titleInput,locationInput,emailInput,phoneInput,summaryInput].forEach(inp=>{
+        inp.addEventListener('input', ()=> {
+          state.basics.name = nameInput.value.trim() || 'Your Name';
+          state.basics.title = titleInput.value.trim() || 'Title';
+          state.basics.location = locationInput.value.trim() || '';
+          state.basics.email = emailInput.value.trim() || '';
+          state.basics.phone = phoneInput.value.trim() || '';
+          state.basics.summary = summaryInput.value;
+          renderPreview();
+        });
+      });
+
+      skillsInput.addEventListener('input', ()=> {
+        state.skills = skillsInput.value.split(',').map(s=>s.trim()).filter(Boolean);
+        renderPreview();
+      });
+
+      projectsInput.addEventListener('input', ()=> {
+        const lines = projectsInput.value.split('\\n').map(s=>s.trim()).filter(Boolean);
+        state.projects = lines.map(line => {
+          const parts = line.split('—').map(x=>x.trim());
+          return { id: genId(), name: parts[0]||line, desc: parts[1]||'' }
+        });
+        renderPreview();
+      });
+
+      addWorkBtn.addEventListener('click', addWork);
+      addEduBtn.addEventListener('click', addEdu);
+      aiSummaryBtn.addEventListener('click', aiSuggestSummary);
+      aiWorkBtn.addEventListener('click', aiSuggestWork);
+      clearSuggestionsBtn.addEventListener('click', clearAIsuggestions);
+      downloadPdfBtn.addEventListener('click', downloadPDF);
+      downloadPNGBtn.addEventListener('click', downloadPNG);
+      resetSampleBtn.addEventListener('click', resetSampleData);
+
+      renderWorkEditor();
+      renderEduEditor();
+      renderPreview();
+    }
+
+    // Work editor list
+    function renderWorkEditor(){
+      workListDiv.innerHTML = '';
+      state.work.forEach((w, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'workItem';
+        wrap.style.border = '1px solid #eef2ff';
+        wrap.style.padding = '8px';
+        wrap.style.borderRadius = '8px';
+        wrap.style.marginBottom = '8px';
+
+        wrap.innerHTML = `
+          <div style="display:flex;gap:8px">
+            <input data-id="${w.id}" data-field="company" placeholder="Company" value="${escapeHtml(w.company)}" style="flex:1">
+            <input data-id="${w.id}" data-field="position" placeholder="Position" value="${escapeHtml(w.position)}" style="flex:1">
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input data-id="${w.id}" data-field="period" placeholder="Period" value="${escapeHtml(w.period)}" style="flex:1">
+            <button class="small ghost" data-action="remove" data-id="${w.id}" style="border:1px solid #f1f5f9">Remove</button>
+          </div>
+          <div style="margin-top:8px">
+            <textarea data-id="${w.id}" data-field="details" placeholder="Details">${escapeHtml(w.details)}</textarea>
+          </div>
+        `;
+
+        // events
+        wrap.querySelectorAll('input,textarea').forEach(inp=>{
+          inp.addEventListener('input', (e)=>{
+            const id = inp.dataset.id;
+            const field = inp.dataset.field;
+            const value = inp.value;
+            const obj = state.work.find(x=>x.id===id);
+            if(obj) obj[field] = value;
+            renderPreview();
+          });
+        });
+        wrap.querySelectorAll('[data-action="remove"]').forEach(btn=>{
+          btn.addEventListener('click', ()=>{
+            const id = btn.dataset.id;
+            state.work = state.work.filter(x=>x.id!==id);
+            renderWorkEditor();
+            renderPreview();
+          });
+        });
+
+        workListDiv.appendChild(wrap);
+      });
+    }
+
+    function renderEduEditor(){
+      eduListDiv.innerHTML = '';
+      state.education.forEach((e, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'eduItem';
+        wrap.style.border = '1px solid #eef2ff';
+        wrap.style.padding = '8px';
+        wrap.style.borderRadius = '8px';
+        wrap.style.marginBottom = '8px';
+
+        wrap.innerHTML = `
+          <div style="display:flex;gap:8px">
+            <input data-id="${e.id}" data-field="institute" placeholder="Institute" value="${escapeHtml(e.institute)}" style="flex:1">
+            <input data-id="${e.id}" data-field="degree" placeholder="Degree" value="${escapeHtml(e.degree)}" style="flex:1">
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <input data-id="${e.id}" data-field="year" placeholder="Year" value="${escapeHtml(e.year)}" style="width:120px">
+            <button class="small ghost" data-action="removeEdu" data-id="${e.id}" style="border:1px solid #f1f5f9">Remove</button>
+          </div>
+        `;
+
+        wrap.querySelectorAll('input').forEach(inp=>{
+          inp.addEventListener('input', ()=>{
+            const id = inp.dataset.id;
+            const field = inp.dataset.field;
+            const value = inp.value;
+            const obj = state.education.find(x=>x.id===id);
+            if(obj) obj[field] = value;
+            renderPreview();
+          });
+        });
+        wrap.querySelectorAll('[data-action="removeEdu"]').forEach(btn=>{
+          btn.addEventListener('click', ()=>{
+            const id = btn.dataset.id;
+            state.education = state.education.filter(x=>x.id!==id);
+            renderEduEditor();
+            renderPreview();
+          });
+        });
+
+        eduListDiv.appendChild(wrap);
+      });
+    }
+
+    function addWork(){
+      state.work.push({ id: genId(), company:'Company B', position:'Role', period:'Month Year - Month Year', details:'Describe your work, achievements, technologies used.' });
+      renderWorkEditor();
+      renderPreview();
+    }
+    function addEdu(){
+      state.education.push({ id: genId(), institute:'Institute Y', degree:'Degree', year:'Year' });
+      renderEduEditor();
+      renderPreview();
+    }
+
+    // Build preview HTML based on template
+    function renderPreview(){
+      // set template class
+      previewEl.className = 'paper ' + state.template;
+      currentTemplateName.innerText = TEMPLATES.find(t=>t.id===state.template).name;
+
+      // construct HTML depending on template variants
+      let html = '';
+
+      // Left-sidebar template special layout
+      if(state.template === 'left-sidebar'){
+        html = `
+          <div class="header section">
+            ${renderHeader()}
+          </div>
+          <div style="display:flex;gap:16px">
+            <div class="sidebar">
+              ${renderContact()}
+              ${renderSkills()}
+              ${renderProjects()}
+            </div>
+            <div class="main">
+              ${renderSummary()}
+              ${renderWork()}
+              ${renderEducation()}
+            </div>
+          </div>
+        `;
+      } else if(state.template === 'two-column'){
+        html = `
+          ${renderHeader()}
+          <div class="section two-column">
+            <div style="width:50%">${renderSummary()}${renderEducation()}</div>
+            <div style="width:50%">${renderWork()}${renderSkills()}</div>
+          </div>
+          ${renderProjects()}
+        `;
+      } else if(state.template === 'timeline'){
+        html = `
+          ${renderHeader()}
+          ${renderSummary()}
+          <div class="section">
+            <h3>Experience</h3>
+            ${state.work.map(w=>`<div class="work-item"><strong>${escapeHtml(w.position)}</strong> — ${escapeHtml(w.company)} <div class="muted">${escapeHtml(w.period)}</div><div>${escapeHtml(w.details)}</div></div>`).join('')}
+          </div>
+          ${renderEducation()}
+          ${renderSkills()}
+        `;
+      } else if(state.template === 'bold-header'){
+        html = `
+          <div class="header" style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div>
+                <h1 style="margin:0">${escapeHtml(state.basics.name)}</h1>
+                <div class="muted">${escapeHtml(state.basics.title)}</div>
+              </div>
+              <div style="text-align:right">
+                <div class="muted">${escapeHtml(state.basics.location)}</div>
+                <div class="muted">${escapeHtml(state.basics.email)} • ${escapeHtml(state.basics.phone)}</div>
+              </div>
+            </div>
+            <div style="margin-top:8px">${renderSkillsInline()}</div>
+          </div>
+          ${renderSummary()}
+          ${renderWork()}
+          ${renderEducation()}
+          ${renderProjects()}
+        `;
+      } else {
+        // default layouts: classic, modern, minimal, professional, creative, compact
+        html = `
+          ${renderHeader()}
+          ${renderSummary()}
+          ${renderWork()}
+          ${renderEducation()}
+          ${renderSkills()}
+          ${renderProjects()}
+        `;
+      }
+
+      previewEl.innerHTML = html;
+    }
+
+    // Small render helpers returning HTML strings
+    function renderHeader(){
+      return `<h1>${escapeHtml(state.basics.name)}</h1><div class="meta">${escapeHtml(state.basics.title)} • ${escapeHtml(state.basics.location)}</div><div class="meta">${escapeHtml(state.basics.email)} • ${escapeHtml(state.basics.phone)}</div>`;
+    }
+
+    function renderSummary(){
+      return `<div class="section"><h3>Profile</h3><p>${nl2br(escapeHtml(state.basics.summary))}</p></div>`;
+    }
+
+    function renderWork(){
+      if(!state.work.length) return '';
+      return `<div class="section"><h3>Experience</h3>${state.work.map(w=>
+        `<div style="margin-bottom:8px">
+          <strong>${escapeHtml(w.position)}</strong> — <span class="muted">${escapeHtml(w.company)}</span>
+          <div class="muted" style="font-size:12px">${escapeHtml(w.period)}</div>
+          <div style="margin-top:6px">${nl2br(escapeHtml(w.details))}</div>
+        </div>`
+      ).join('')}</div>`;
+    }
+
+    function renderEducation(){
+      if(!state.education.length) return '';
+      return `<div class="section"><h3>Education</h3>${state.education.map(e=>
+        `<div style="margin-bottom:8px">
+          <strong>${escapeHtml(e.institute)}</strong>
+          <div class="muted">${escapeHtml(e.degree)} • ${escapeHtml(e.year)}</div>
+        </div>`
+      ).join('')}</div>`;
+    }
+
+    function renderSkills(){
+      if(!state.skills.length) return '';
+      return `<div class="section"><h3>Skills</h3><div class="skills">${state.skills.map(s=>`<div class="skill">${escapeHtml(s)}</div>`).join('')}</div></div>`;
+    }
+
+    function renderSkillsInline(){
+      if(!state.skills.length) return '';
+      return `<div style="display:flex;gap:8px;flex-wrap:wrap">${state.skills.map(s=>`<span class="skill">${escapeHtml(s)}</span>`).join('')}</div>`;
+    }
+
+    function renderProjects(){
+      if(!state.projects.length) return '';
+      return `<div class="section"><h3>Projects</h3>${state.projects.map(p=>`<div style="margin-bottom:6px"><strong>${escapeHtml(p.name)}</strong><div class="muted">${escapeHtml(p.desc)}</div></div>`).join('')}</div>`;
+    }
+
+    // AI Suggestion: Local generator (verbs + achievements)
+    function aiSuggestSummary(){
+      // build summary from title, skills, work count
+      const skillCount = state.skills.length;
+      const workCount = state.work.length;
+      const verbs = ['built','led','designed','optimized','delivered','implemented','engineered','automated','improved','spearheaded'];
+      const skillPhrase = skillCount? `Proficient in ${state.skills.slice(0,5).join(', ')}.` : '';
+      const workPhrase = workCount? `${workCount}+ roles focusing on ${state.skills[0] || 'web development'}.` : '';
+      const strengths = ['user-facing applications','performance improvements','scalable APIs','component libraries','cross-team collaboration','test automation'];
+      const s = `${capitalize(state.basics.title)} with ${workPhrase} ${skillPhrase} ${verbs[randomIndex(verbs)]} solutions for ${strengths[randomIndex(strengths)]}.`;
+      state.basics.summary = s;
+      summaryInput.value = s;
+      renderPreview();
+    }
+
+    function aiSuggestWork(){
+      // For each work item, if details are short, add 3 generated bullets
+      state.work = state.work.map(w=>{
+        // if details already long, append some bullets
+        const base = (w.details||'').trim();
+        const bullets = generateBulletsFor(w);
+        w.details = base ? base + '\\n' + bullets.join('\\n') : bullets.join('\\n');
+        return w;
+      });
+      renderWorkEditor();
+      renderPreview();
+    }
+
+    function clearAIsuggestions(){
+      // remove lines that look like AI bullets (heuristic: lines starting with verbs from list)
+      const verbs = ['built','led','designed','optimized','delivered','implemented','engineered','automated','improved','spearheaded'];
+      const re = new RegExp('^(' + verbs.join('|') + ')','i');
+      state.work = state.work.map(w=>{
+        const lines = (w.details||'').split('\\n').filter(l=>!re.test(l.trim()));
+        w.details = lines.join('\\n').trim();
+        return w;
+      });
+      renderWorkEditor();
+      renderPreview();
+    }
+
+    function generateBulletsFor(w){
+      const verbs = ['Built','Led','Designed','Optimized','Delivered','Implemented','Engineered','Automated','Improved','Spearheaded'];
+      const tech = state.skills.length? state.skills[randomIndex(state.skills)] : 'web technologies';
+      const numbers = ['reduced load time by 40%','served 100k monthly users','increased conversions by 12%','reduced costs by 20%','improved test coverage to 85%'];
+      const bullets = [
+        `${verbs[randomIndex(verbs)]} ${tech}-based features and components used across the product.`,
+        `${verbs[randomIndex(verbs)]} critical performance improvements, ${numbers[randomIndex(numbers)]}.`,
+        `${verbs[randomIndex(verbs)]} cross-functional collaboration with designers and backend engineers to ship features.`
+      ];
+      return bullets;
+    }
+
+    // Export functions
+    async function downloadPDF(){
+      // Render preview to canvas and create pdf
+      const el = previewEl;
+      // temporarily scale for better resolution
+      const originalWidth = el.offsetWidth;
+      const scale = 2;
+      const w = el.offsetWidth * scale;
+      const h = el.offsetHeight * scale;
+
+      // Use html2canvas
+      const canvas = await html2canvas(el, { scale: scale, useCORS:true, backgroundColor: null });
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      // A4 size in mm
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+      // Calculate image dimensions in mm to fit A4 width with proper scaling
+      const pageWidth = 210;
+      const pageHeight = 297;
+      const imgProps = pdf.getImageProperties(imgData);
+      const imgWidthMM = pageWidth - 20; // margins
+      const imgHeightMM = (imgProps.height * imgWidthMM) / imgProps.width;
+      let position = 10;
+      pdf.addImage(imgData, 'PNG', 10, position, imgWidthMM, imgHeightMM);
+      // If image height > page, add new pages
+      let remainingHeightPx = canvas.height - (canvas.width * (pageHeight-20)/ (pageWidth-20));
+      // Simpler: if long, scale to multiple pages by slicing (not implemented here for brevity).
+      pdf.save(`${state.basics.name.replaceAll(' ','_')||'resume'}.pdf`);
+    }
+
+    async function downloadPNG(){
+      const canvas = await html2canvas(previewEl, { scale: 2, useCORS:true, backgroundColor: null });
+      const data = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = data;
+      a.download = `${state.basics.name.replaceAll(' ','_')||'resume'}.png`;
+      a.click();
+    }
+
+    // Utilities
+    function escapeHtml(s){
+      if(!s) return '';
+      return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+    }
+    function nl2br(s){ return s.replaceAll('\\n','<br>') }
+    function randomIndex(arr){ return Math.floor(Math.random()*arr.length) }
+    function capitalize(s){ return s && s.length? s[0].toUpperCase() + s.slice(1) : s }
+
+    // AI note: We intentionally use a local generator to keep privacy and make the system work offline.
+    // If you want to connect to a real AI, you can implement a fetch to your server or OpenAI here,
+    // sending state.basics, state.work, etc. Be mindful of privacy & keys.
+
+    function resetSampleData(){
+      state.basics = {
+        name: 'Your Name',
+        title: 'Software Engineer',
+        email: 'you@example.com',
+        phone: '+91 98765 43210',
+        location: 'City, Country',
+        summary: 'Experienced developer building production-grade web apps. Skilled in JavaScript, HTML, CSS, and React.'
+      };
+      state.work = [
+        { id: genId(), company: 'Company A', position: 'Frontend Developer', period: 'Jan 2022 - Present', details: 'Built responsive UIs and reusable components.' }
+      ];
+      state.education = [
+        { id: genId(), institute: 'University X', degree: 'B.Tech, Computer Science', year: '2021' }
+      ];
+      state.skills = ['React','JavaScript','HTML','CSS'];
+      state.projects = [{ id: genId(), name: 'Resume Builder', desc: 'Live preview + templates' }];
+
+      // reset inputs
+      nameInput.value = state.basics.name;
+      titleInput.value = state.basics.title;
+      locationInput.value = state.basics.location;
+      emailInput.value = state.basics.email;
+      phoneInput.value = state.basics.phone;
+      summaryInput.value = state.basics.summary;
+      skillsInput.value = state.skills.join(', ');
+      projectsInput.value = state.projects.map(p=>p.name+' — '+p.desc).join('\\n');
+
+      renderWorkEditor();
+      renderEduEditor();
+      renderPreview();
+    }
+
+    // small helper to split values safely
+    function splitTrim(s, delim=','){ return s.split(delim).map(x=>x.trim()).filter(Boolean) }
+
+    // init everything
+    init();
+
+  </script>
+</body>
+</html>
